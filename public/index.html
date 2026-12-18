@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Objetivos SMART</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f766e">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SMART">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous"></script>
+<style>
+:root{--bg:#f4f7f6;--card:#fff;--tx:#12201e;--mu:#5b6b68;--br:#d8e2df;--pr:#0f766e;--ok:#16a34a;--wa:#d97706}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1514;--card:#162120;--tx:#e8f0ee;--mu:#93a6a2;--br:#2a3b38;--pr:#2dd4bf}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.w{max-width:900px;margin:0 auto;padding:14px}
+header{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+#logo{width:64px;height:64px;border-radius:14px;border:2px dashed var(--br);object-fit:cover;cursor:pointer;background:var(--card);flex:none}
+h1{margin:0;font-size:26px;outline:none}.sub{color:var(--mu);outline:none}
+[contenteditable]:focus{box-shadow:0 0 0 2px var(--pr);border-radius:6px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--pr);color:#fff;border:0;border-radius:10px;padding:9px 13px;cursor:pointer;font-weight:600}
+button.g{background:transparent;color:var(--pr);border:1px solid var(--br)}
+button.x{background:transparent;color:#dc2626;padding:4px 8px;border:0}
+input,textarea,select{background:var(--bg);border:1px solid var(--br);border-radius:8px;padding:7px 9px;width:100%}
+.card{background:var(--card);border:1px solid var(--br);border-radius:16px;padding:14px;margin:12px 0}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}
+.pb{height:10px;background:var(--br);border-radius:9px;overflow:hidden}.pb i{display:block;height:100%;background:var(--pr);transition:width .3s}
+.pb.ok i{background:var(--ok)}
+.mu{color:var(--mu);font-size:13px}
+.t{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--br)}
+.t input[type=checkbox]{width:22px;height:22px;flex:none;accent-color:var(--pr)}
+.t input[type=text]{border-color:transparent;background:transparent}
+.t.d input[type=text]{text-decoration:line-through;color:var(--mu)}
+.t input[type=month]{width:150px;flex:none}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media(max-width:560px){.g2{grid-template-columns:1fr}.t input[type=month]{width:125px}}
+label{font-size:12px;color:var(--mu);display:block;margin:6px 0 2px}
+details{margin:8px 0}summary{cursor:pointer;color:var(--pr);font-weight:600}
+.big{font-size:34px;font-weight:800}
+#toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#12201e;color:#fff;padding:10px 16px;border-radius:12px;opacity:0;transition:.3s;pointer-events:none;max-width:90%;text-align:center}
+#toast.s{opacity:1}
+</style>
+</head>
+<body>
+<div class="w">
+<header>
+  <img id="logo" alt="Logo" title="Toca para cambiar el logo">
+  <div><h1 id="title" contenteditable="true" spellcheck="false"></h1><div class="sub" id="subtitle" contenteditable="true" spellcheck="false"></div></div>
+</header>
+<input type="file" id="logoFile" accept="image/*" hidden>
+<div class="bar">
+  <button onclick="exportPDF()">⬇ PDF</button>
+  <button onclick="exportXLSX()">⬇ Excel</button>
+  <button class="g" onclick="addG()">＋ Objetivo</button>
+  <button class="g" onclick="avisos()">🔔 Activar avisos</button>
+  <button class="g" onclick="probar()">Probar aviso</button>
+</div>
+<div class="card">
+  <div class="row"><b>Mes de seguimiento</b><input type="month" id="mes" style="width:170px"><span class="mu" style="margin-left:auto">Aviso diario</span><input type="time" id="hora" style="width:110px"></div>
+  <div id="dash"></div>
+</div>
+<div id="goals"></div>
+<p class="mu" id="estado"></p>
+<p class="mu">Todo es editable: toca el logo, el título o cualquier campo. Los cambios se guardan solos.</p>
+</div>
+<div id="toast"></div>
+<script>
+const K='smart_v1',$=s=>document.querySelector(s),uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const T=(txt,mes)=>({id:uid(),txt,mes,hecha:false});
+const def=()=>({title:'Mis objetivos SMART',subtitle:'Planeación y seguimiento mensual',logo:'',hora:'09:00',upd:0,obj:[
+ {id:uid(),nombre:'Finanzas y propiedad',s:'Obtener y usar bien mi primera tarjeta de crédito (TDC) para construir historial.',m:'3 pasos completados; meta mensual: 1 pago realizado a tiempo.',a:'Comparar opciones y elegir una acorde a mi ingreso.',r:'Base para financiar propiedad en el futuro.',t:'Primer pago de TDC antes de 2027-03.',meta:1,unidad:'pagos',logs:{},tareas:[T('Investigar sobre TDC (tasa, CAT, anualidad, requisitos)','2026-12'),T('Sacar una TDC','2027-01'),T('Hacer el primer pago de la TDC','2027-02')]},
+ {id:uid(),nombre:'Programación',s:'Conocer los programas y lenguajes básicos para empezar a programar.',m:'Lista de 3 programas/lenguajes investigados; 4 h de práctica al mes.',a:'Empezar con recursos gratuitos.',r:'Habilidad útil para mi trabajo.',t:'Definir por dónde empezar antes de 2027-01.',meta:4,unidad:'horas',logs:{},tareas:[T('Investigar programas básicos (editor, Python, JavaScript, Git)','2026-12'),T('Elegir uno e instalarlo','2026-12')]},
+ {id:uid(),nombre:'Dominar inglés',s:'Mejorar mi inglés con curso, lectura y contenido audiovisual.',m:'3 audiovisuales por semana = 12 al mes.',a:'30–45 min por sesión.',r:'Mejores oportunidades laborales.',t:'Inscrito a un curso antes de 2027-01; hábito sostenido cada mes.',meta:12,unidad:'audiovisuales',logs:{},tareas:[T('Inscribirme a un curso de inglés','2026-12'),T('Buscar artículos para leer','2026-12'),T('Ver/leer 3 audiovisuales cada semana','2027-01')]},
+ {id:uid(),nombre:'Herramientas digitales e IAs para el trabajo',s:'Descubrir herramientas digitales e IAs que mejoren mi productividad.',m:'Probar 2 herramientas nuevas al mes y conservar las útiles.',a:'Probar versiones gratuitas.',r:'Ahorrar tiempo en mi trabajo.',t:'Revisión mensual de resultados.',meta:2,unidad:'herramientas',logs:{},tareas:[T('Indagar nuevas herramientas digitales e IAs funcionales para el trabajo','2026-12'),T('Probar y evaluar las 2 mejores','2027-01')]}
+]});
+let S;try{S=JSON.parse(localStorage.getItem(K))||def()}catch{S=def()}
+let mes=ym(new Date()),abiertos=new Set(),tmr;
+const pct=(a,b)=>b?Math.round(a/b*100):0;
+const tareasMes=(o,m)=>m?o.tareas.filter(t=>t.mes===m):o.tareas;
+const st=(o,m)=>{const t=tareasMes(o,m);return{h:t.filter(x=>x.hecha).length,n:t.length}};
+function toast(m){const e=$('#toast');e.textContent=m;e.className='s';clearTimeout(e._t);e._t=setTimeout(()=>e.className='',3200)}
+function save(){S.upd=Date.now();localStorage.setItem(K,JSON.stringify(S));clearTimeout(tmr);tmr=setTimeout(push,800)}
+const hdr=()=>({'Content-Type':'application/json','x-pin':localStorage.getItem('smart_pin')||''});
+async function api(p,o={}){const r=await fetch(p,{...o,headers:hdr()});if(r.status===401){const pin=prompt('PIN de la app:');if(pin){localStorage.setItem('smart_pin',pin);return api(p,o)}throw new Error('pin')}if(!r.ok)throw new Error(r.status);return r.json()}
+async function push(){try{await api('/api/state',{method:'PUT',body:JSON.stringify(S)});$('#estado').textContent='☁ Sincronizado con el servidor'}catch{$('#estado').textContent='💾 Guardado en este dispositivo (servidor no disponible)'}}
+async function pull(){try{const r=await api('/api/state');if(r.state&&r.state.upd>S.upd){S=r.state;localStorage.setItem(K,JSON.stringify(S));render()}else if(S.upd>(r.state?r.state.upd:0))push();else $('#estado').textContent='☁ Sincronizado con el servidor'}catch{$('#estado').textContent='💾 Guardado en este dispositivo (servidor no disponible)'}}
+const G=id=>S.obj.find(o=>o.id===id);
+function setG(id,f,v){const o=G(id);o[f]=f==='meta'?(parseFloat(v)||0):v;save();render()}
+function setLog(id,v){const o=G(id);o.logs[mes]=parseFloat(v)||0;save();render()}
+function setT(g,t,f,v){const x=G(g).tareas.find(a=>a.id===t);x[f]=v;save();render()}
+function addT(g){G(g).tareas.push(T('Nueva tarea',mes));abiertos.add(g);save();render()}
+function delT(g,t){const o=G(g);o.tareas=o.tareas.filter(a=>a.id!==t);save();render()}
+function addG(){const id=uid();S.obj.push({id,nombre:'Nuevo objetivo',s:'',m:'',a:'',r:'',t:'',meta:0,unidad:'',logs:{},tareas:[]});abiertos.add(id);save();render();scrollTo(0,document.body.scrollHeight)}
+function delG(id){if(confirm('¿Eliminar este objetivo y sus tareas?')){S.obj=S.obj.filter(o=>o.id!==id);save();render()}}
+function tg(id,o){o?abiertos.add(id):abiertos.delete(id)}
+function render(){
+  $('#title').textContent=S.title;$('#subtitle').textContent=S.subtitle;$('#hora').value=S.hora;$('#mes').value=mes;
+  $('#logo').src=S.logo||"data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#0f766e"/><text x="32" y="42" font-size="30" text-anchor="middle" fill="#fff" font-family="sans-serif" font-weight="700">S</text></svg>');
+  let H=0,N=0;S.obj.forEach(o=>{const s=st(o,mes);H+=s.h;N+=s.n});
+  $('#dash').innerHTML=`<div class="row" style="margin-top:10px"><div class="big">${pct(H,N)}%</div><div style="flex:1"><div class="pb ${N&&H===N?'ok':''}"><i style="width:${pct(H,N)}%"></i></div><div class="mu">${H} de ${N} tareas del mes completadas</div></div></div>`;
+  $('#goals').innerHTML=S.obj.map(o=>{
+    const s=st(o,mes),sa=st(o,''),v=o.logs[mes]||0,pm=o.meta?Math.min(100,pct(v,o.meta)):0;
+    return `<div class="card"><div class="row"><input value="${esc(o.nombre)}" style="font-weight:700;font-size:17px" onchange="setG('${o.id}','nombre',this.value)"><button class="x" onclick="delG('${o.id}')" title="Eliminar">🗑</button></div>
+    <div class="mu" style="margin-top:8px">Tareas del mes: ${s.h}/${s.n} · Total: ${sa.h}/${sa.n} (${pct(sa.h,sa.n)}%)</div>
+    <div class="pb ${s.n&&s.h===s.n?'ok':''}"><i style="width:${pct(s.h,s.n)}%"></i></div>
+    ${o.meta?`<div class="row" style="margin-top:10px"><span>Medición ${mes}:</span><input type="number" step="any" min="0" value="${v}" style="width:90px" onchange="setLog('${o.id}',this.value)"><span class="mu">de ${o.meta} ${esc(o.unidad)} (${pm}%)</span></div><div class="pb ${pm>=100?'ok':''}"><i style="width:${pm}%"></i></div>`:''}
+    <details ${abiertos.has(o.id)?'open':''} ontoggle="tg('${o.id}',this.open)"><summary>Definición SMART</summary>
+      <label>S · Específico</label><textarea rows="2" onchange="setG('${o.id}','s',this.value)">${esc(o.s)}</textarea>
+      <label>M · Medible</label><textarea rows="2" onchange="setG('${o.id}','m',this.value)">${esc(o.m)}</textarea>
+      <div class="g2"><div><label>Meta mensual (número)</label><input type="number" step="any" min="0" value="${o.meta}" onchange="setG('${o.id}','meta',this.value)"></div><div><label>Unidad</label><input value="${esc(o.unidad)}" onchange="setG('${o.id}','unidad',this.value)"></div></div>
+      <label>A · Alcanzable</label><textarea rows="2" onchange="setG('${o.id}','a',this.value)">${esc(o.a)}</textarea>
+      <label>R · Relevante</label><textarea rows="2" onchange="setG('${o.id}','r',this.value)">${esc(o.r)}</textarea>
+      <label>T · Plazo</label><textarea rows="2" onchange="setG('${o.id}','t',this.value)">${esc(o.t)}</textarea>
+    </details>
+    <div style="margin-top:8px">${o.tareas.map(t=>`<div class="t ${t.hecha?'d':''}" ${t.mes===mes?'':'style="opacity:.65"'}><input type="checkbox" ${t.hecha?'checked':''} onchange="setT('${o.id}','${t.id}','hecha',this.checked)"><input type="text" value="${esc(t.txt)}" onchange="setT('${o.id}','${t.id}','txt',this.value)"><input type="month" value="${esc(t.mes)}" onchange="setT('${o.id}','${t.id}','mes',this.value)"><button class="x" onclick="delT('${o.id}','${t.id}')">✕</button></div>`).join('')}</div>
+    <button class="g" style="margin-top:8px" onclick="addT('${o.id}')">＋ Tarea</button></div>`}).join('');
+}
+$('#title').addEventListener('blur',e=>{S.title=e.target.textContent.trim()||'Objetivos SMART';save()});
+$('#subtitle').addEventListener('blur',e=>{S.subtitle=e.target.textContent.trim();save()});
+$('#mes').onchange=e=>{mes=e.target.value||mes;render()};
+$('#hora').onchange=e=>{S.hora=e.target.value||'09:00';save();registrarSub(true)};
+$('#logo').onclick=()=>$('#logoFile').click();
+$('#logoFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d'),m=Math.min(im.width,im.height);x.drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,256,256);S.logo=c.toDataURL('image/png');save();render()};im.src=r.result};r.readAsDataURL(f)};
+/* ---------- Exportar ---------- */
+const fecha=()=>new Date().toISOString().slice(0,10);
+function meses(o){const s=new Set([...Object.keys(o.logs),...o.tareas.map(t=>t.mes)]);s.add(mes);return[...s].filter(Boolean).sort()}
+function exportXLSX(){
+  if(!window.XLSX)return toast('No se cargó la librería de Excel. Revisa tu conexión.');
+  try{
+  const wb=XLSX.utils.book_new();
+  const res=[['Objetivo','Específico','Medible','Meta mensual','Unidad','Alcanzable','Relevante','Plazo','Tareas hechas','Tareas totales','% avance']];
+  const chk=[['Objetivo','Tarea','Mes','Estado']],seg=[['Objetivo','Mes','Valor logrado','Meta mensual','Unidad','% cumplimiento','Tareas hechas del mes','Tareas del mes','% tareas del mes']];
+  S.obj.forEach(o=>{const a=st(o,'');res.push([o.nombre,o.s,o.m,o.meta,o.unidad,o.a,o.r,o.t,a.h,a.n,pct(a.h,a.n)/100]);
+    o.tareas.forEach(t=>chk.push([o.nombre,t.txt,t.mes,t.hecha?'✔ Hecha':'Pendiente']));
+    meses(o).forEach(m=>{const s=st(o,m),v=o.logs[m]||0;seg.push([o.nombre,m,v,o.meta,o.unidad,o.meta?v/o.meta:'',s.h,s.n,s.n?s.h/s.n:''])})});
+  [[res,'Resumen SMART',[28,40,40,12,14,30,30,30,12,12,10]],[chk,'Checklist',[28,50,10,12]],[seg,'Seguimiento mensual',[28,10,12,12,14,14,14,12,14]]].forEach(([d,n,w])=>{const ws=XLSX.utils.aoa_to_sheet(d);ws['!cols']=w.map(x=>({wch:x}));
+    const rg=XLSX.utils.decode_range(ws['!ref']);for(let r=1;r<=rg.e.r;r++)for(let c=0;c<=rg.e.c;c++){const cell=ws[XLSX.utils.encode_cell({r,c})];if(cell&&typeof cell.v==='number'&&String(d[0][c]).startsWith('%'))cell.z='0%'}
+    XLSX.utils.book_append_sheet(wb,ws,n)});
+  XLSX.writeFile(wb,'objetivos-smart-'+fecha()+'.xlsx');toast('Excel descargado');
+  }catch(e){console.error(e);toast('Error al generar el Excel: '+e.message)}
+}
+function exportPDF(){
+  if(!window.jspdf)return toast('No se cargó la librería de PDF. Revisa tu conexión.');
+  try{
+  const{jsPDF}=window.jspdf,d=new jsPDF({unit:'pt',format:'a4'});
+  const pw=d.internal.pageSize.getWidth();let y=40,x0=40;
+  if(S.logo){try{d.addImage(S.logo,'PNG',40,y-10,48,48);x0=100}catch{}}
+  d.setFontSize(20).setFont(undefined,'bold').text(S.title,x0,y+10);d.setFontSize(10).setFont(undefined,'normal').setTextColor(100).text(S.subtitle+'  ·  Mes: '+mes+'  ·  '+fecha(),x0,y+28);d.setTextColor(0);y+=62;
+  let H=0,N=0;S.obj.forEach(o=>{const s=st(o,mes);H+=s.h;N+=s.n});
+  d.setFontSize(12).setFont(undefined,'bold').text('Avance del mes: '+pct(H,N)+'%  ('+H+' de '+N+' tareas)',40,y);y+=12;
+  d.setFillColor(220).rect(40,y,pw-80,8,'F');d.setFillColor(15,118,110).rect(40,y,(pw-80)*pct(H,N)/100,8,'F');y+=26;
+  S.obj.forEach(o=>{
+    if(y>700){d.addPage();y=40}
+    const a=st(o,''),v=o.logs[mes]||0;
+    d.setFontSize(14).setFont(undefined,'bold').text(o.nombre,40,y);y+=14;
+    d.setFontSize(9).setFont(undefined,'normal').setTextColor(90).text('Avance total: '+pct(a.h,a.n)+'%'+(o.meta?'   ·   '+mes+': '+v+' / '+o.meta+' '+o.unidad+' ('+pct(v,o.meta)+'%)':''),40,y);d.setTextColor(0);y+=6;
+    d.autoTable({startY:y,theme:'grid',styles:{fontSize:9,cellPadding:4},headStyles:{fillColor:[15,118,110]},columnStyles:{0:{cellWidth:110,fontStyle:'bold'}},margin:{left:40,right:40},head:[['SMART','Descripción']],body:[['Específico',o.s||'-'],['Medible',o.m||'-'],['Alcanzable',o.a||'-'],['Relevante',o.r||'-'],['Plazo',o.t||'-']]});
+    d.autoTable({startY:d.lastAutoTable.finalY+8,theme:'striped',styles:{fontSize:9,cellPadding:4},headStyles:{fillColor:[71,85,105]},margin:{left:40,right:40},columnStyles:{0:{cellWidth:50},2:{cellWidth:70}},head:[['Hecha','Tarea','Mes']],body:o.tareas.length?o.tareas.map(t=>[t.hecha?'[x]':'[ ]',t.txt,t.mes]):[['','Sin tareas','']]});
+    y=d.lastAutoTable.finalY+28});
+  const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFontSize(8).setTextColor(130).text('Página '+i+' de '+n,pw-40,d.internal.pageSize.getHeight()-20,{align:'right'})}
+  d.save('objetivos-smart-'+fecha()+'.pdf');toast('PDF descargado');
+  }catch(e){console.error(e);toast('Error al generar el PDF: '+e.message)}
+}
+/* ---------- Notificaciones ---------- */
+const b64=k=>{const p='='.repeat((4-k.length%4)%4),r=atob((k+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...r].map(c=>c.charCodeAt(0)))};
+const tz=()=>Intl.DateTimeFormat().resolvedOptions().timeZone;
+async function registrarSub(silencio){
+  try{if(Notification.permission!=='granted')return;const reg=await navigator.serviceWorker.ready;const {key}=await api('/api/vapid');
+    const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64(key)});
+    await api('/api/subscribe',{method:'POST',body:JSON.stringify({sub,tz:tz(),hora:S.hora})});if(!silencio)toast('Avisos push activados ✔');return true}
+  catch(e){if(!silencio)toast('Avisos locales activados (el servidor push no respondió)')}
+}
+async function avisos(){
+  if(!('Notification' in window))return toast('En iPhone primero agrega la app a la pantalla de inicio y ábrela desde ahí.');
+  const p=await Notification.requestPermission();if(p!=='granted')return toast('Permiso de notificaciones denegado');
+  await registrarSub(false);
+}
+function pendientes(){let n=0;S.obj.forEach(o=>n+=tareasMes(o,ym(new Date())).filter(t=>!t.hecha).length);return n}
+async function probar(){
+  if(Notification.permission!=='granted')return avisos();
+  try{await api('/api/test',{method:'POST'});toast('Aviso de prueba enviado')}catch{const reg=await navigator.serviceWorker.ready;reg.showNotification('Objetivos SMART',{body:'Tienes '+pendientes()+' tareas pendientes este mes.',icon:'/icon-192.png'})}
+}
+setInterval(async()=>{ // respaldo local con la app abierta
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  const n=new Date(),hm=String(n.getHours()).padStart(2,'0')+':'+String(n.getMinutes()).padStart(2,'0'),k='smart_last_'+fecha();
+  if(hm===S.hora&&!localStorage.getItem(k)){localStorage.setItem(k,1);(await navigator.serviceWorker.ready).showNotification('Objetivos SMART',{body:'Tienes '+pendientes()+' tareas pendientes este mes.',icon:'/icon-192.png'})}
+},30000);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').then(()=>registrarSub(true)).catch(()=>{});
+render();pull();
+</script>
+</body>
+</html>
